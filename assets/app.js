@@ -1,10 +1,11 @@
-// Plantilla comuna: «obert ara», barra que es torna sòlida, barra d'accions, visor de fotos, aparicions suaus.
+// Webs de Sarrià v2: «obert ara», horari en barres, barra superior, barra d'accions, pestanyes, visor de fotos i aparicions.
 (function () {
   var d = document, L = d.documentElement.lang === 'es' ? 'es' : 'ca';
+  d.documentElement.classList.add('js');
   var T = {
-    ca: { open: 'Obert ara', closes: 'tanca a les', closed: 'Tancat ara', opens: 'obre', at: 'a les', today: 'avui', tomorrow: 'demà',
+    ca: { open: 'Obert ara', closes: 'tanca a les', closed: 'Tancat ara', opens: 'obre', at: 'a les', today: 'avui', tomorrow: 'demà', o: 'Obert', c: 'Tancat',
       days: ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte'], close: 'Tanca', prev: 'Anterior', next: 'Següent' },
-    es: { open: 'Abierto ahora', closes: 'cierra a las', closed: 'Cerrado ahora', opens: 'abre', at: 'a las', today: 'hoy', tomorrow: 'mañana',
+    es: { open: 'Abierto ahora', closes: 'cierra a las', closed: 'Cerrado ahora', opens: 'abre', at: 'a las', today: 'hoy', tomorrow: 'mañana', o: 'Abierto', c: 'Cerrado',
       days: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], close: 'Cerrar', prev: 'Anterior', next: 'Siguiente' }
   }[L];
 
@@ -25,7 +26,6 @@
       H[+kv[0]] = kv[1].split(',').map(function (f) { return f.trim().split('-'); });
     });
     var n = ara(), txt = '', obert = false;
-    d.querySelectorAll('.row[data-day]').forEach(function (r) { if (+r.getAttribute('data-day') === n.dia) r.classList.add('today'); });
     (H[n.dia] || []).forEach(function (f) { if (n.min >= mins(f[0]) && n.min < mins(f[1], 1)) { obert = true; txt = T.open + ' · ' + T.closes + ' ' + f[1]; } });
     if (!obert) {
       for (var i = 0; i < 8 && !txt; i++) {
@@ -35,17 +35,51 @@
         }
       }
     }
-    d.querySelectorAll('.open-now').forEach(function (el) { el.textContent = txt; el.classList.add(obert ? 'is-open' : 'is-closed'); if (!txt) el.hidden = true; });
+    d.querySelectorAll('.open-now').forEach(function (el) {
+      el.textContent = el.classList.contains('pill') ? (obert ? T.o : T.c) : txt;
+      el.classList.add(obert ? 'is-open' : 'is-closed');
+    });
+    // Dia d'avui i línia de «ara» a les barres
+    var w = d.querySelector('.week');
+    if (w) {
+      var a = +w.getAttribute('data-a'), b = +w.getAttribute('data-b');
+      w.querySelectorAll('.day').forEach(function (r) {
+        if (+r.getAttribute('data-day') !== n.dia) return;
+        r.classList.add('today');
+        if (n.min >= a && n.min <= b) {
+          var nw = d.createElement('b'); nw.className = 'now'; nw.style.left = ((n.min - a) / (b - a) * 100) + '%';
+          r.querySelector('.track').appendChild(nw);
+        }
+      });
+    }
   }
 
   // Barra superior i barra d'accions segons el desplaçament
-  var top = d.querySelector('.top'), dock = d.querySelector('.dock'), hero = d.querySelector('.hero');
+  var nav = d.querySelector('.nav'), dock = d.querySelector('.dock'), hero = d.querySelector('.hero');
   var onScroll = function () {
-    var y = window.scrollY, h = hero ? hero.offsetHeight : 400;
-    if (top) top.classList.toggle('solid', y > h - 90);
-    if (dock) dock.classList.toggle('on', y > h * 0.55);
+    var y = window.scrollY, h = hero ? hero.offsetHeight : 500;
+    if (nav) nav.classList.toggle('solid', y > Math.min(h - 80, 140));
+    if (dock) dock.classList.toggle('on', y > h * 0.5);
   };
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // Pestanyes
+  d.querySelectorAll('.tabs').forEach(function (tb) {
+    var tabs = [].slice.call(tb.querySelectorAll('[role=tab]'));
+    var sel = function (t) {
+      tabs.forEach(function (x) {
+        var on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1;
+        d.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+      });
+    };
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { sel(t); });
+      t.addEventListener('keydown', function (e) {
+        var k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (k) { var nt = tabs[(i + k + tabs.length) % tabs.length]; sel(nt); nt.focus(); }
+      });
+    });
+  });
 
   // Visor de fotos
   var fotos = [].slice.call(d.querySelectorAll('a[data-lb]'));
@@ -68,11 +102,9 @@
   }
 
   // Aparicions suaus
-  var rv = d.querySelectorAll('.reveal');
+  var rv = d.querySelectorAll('.rv');
   if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -6% 0px' });
     rv.forEach(function (el) { io.observe(el); });
   } else rv.forEach(function (el) { el.classList.add('in'); });
-
-  d.querySelectorAll('[data-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
 })();
